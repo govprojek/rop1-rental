@@ -73,6 +73,7 @@ img.th{height:34px;width:34px;object-fit:cover;border-radius:6px;border:1px soli
 #viewer{display:none;position:fixed;inset:0;background:rgba(10,20,40,.88);z-index:60;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
 #viewer img{max-width:100%;max-height:100%;border-radius:8px;background:#fff}
 @media print{.noprint{display:none}.brand{box-shadow:none}}
+.pics{display:inline-flex;flex-wrap:wrap;gap:3px;max-width:190px;vertical-align:middle}
 </style>
 </head>
 <body>
@@ -102,7 +103,7 @@ img.th{height:34px;width:34px;object-fit:cover;border-radius:6px;border:1px soli
     <div><label>Remarks</label>
       <select id="paid"><option>Unpaid</option><option>Paid</option><option>Partial</option></select></div>
     <div><label>Notes (optional)</label><input id="notes"></div>
-    <div style="grid-column:1/-1"><label>ID / photo left with us (optional, up to 2)</label>
+    <div style="grid-column:1/-1"><label>ID / photo left with us (optional, up to 10)</label>
       <div class="row" style="margin:0"><button type="button" id="idBtn">📷 Add photo</button>
       <input type="file" id="idFile" accept="image/*" multiple style="display:none"><span id="idThumbs" class="thumbs"></span></div>
       <div class="note" style="margin-top:3px">Take a photo or choose from gallery. Photos are compressed automatically. Hold IDs only while the motor is rented.</div></div>
@@ -154,13 +155,13 @@ img.th{height:34px;width:34px;object-fit:cover;border-radius:6px;border:1px soli
     <button id="print">Print</button>
     <input type="file" id="file" accept=".json" style="display:none">
   </div>
-  <p class="note">v2.0 offline. Records stay on this device only. Back up at least weekly and keep the file somewhere safe. To combine phone and laptop records, use Merge backup.</p>
+  <p class="note">v2.1 offline. Records stay on this device only. Back up at least weekly and keep the file somewhere safe. To combine phone and laptop records, use Merge backup.</p>
 </div>
 
 <script>
 (function(){
 var KEY='motorRentalTracker.v1', $=function(i){return document.getElementById(i)};
-var state={updated:0,rows:[]},curIds=[],editId=null,idb=null,canSave=false,queue=Promise.resolve();
+var state={updated:0,rows:[]},MAXP=10,curIds=[],editId=null,idb=null,canSave=false,queue=Promise.resolve();
 function setSync(t){$('sync').textContent=t}
 function status(){
   var l=+localStorage.getItem(KEY+'.bak')||0;
@@ -190,7 +191,7 @@ function clean(rows){
     ['name','origin','motor','plate','notes'].forEach(function(k){o[k]=str(r[k])});
     ['dOut','dIn','dDue'].forEach(function(k){o[k]=re(r[k],/^\d{4}-\d{2}-\d{2}$/)});
     ['tOut','tIn','tDue'].forEach(function(k){o[k]=re(r[k],/^\d{1,2}:\d{2}(:\d{2})?$/)});
-    o.ids=(Array.isArray(r.ids)?r.ids:[]).filter(function(u){return /^data:image\/(jpeg|png);base64,[A-Za-z0-9+\/=]+$/.test(u)}).slice(0,2);
+    o.ids=(Array.isArray(r.ids)?r.ids:[]).filter(function(u){return /^data:image\/(jpeg|png);base64,[A-Za-z0-9+\/=]+$/.test(u)}).slice(0,10);
     return o;
   });
 }
@@ -419,7 +420,7 @@ $('cal').onclick=function(e){
   selDay=c.getAttribute('data-k');renderCal();
 };
 function idImgs(r){
-  return (r.ids||[]).map(function(u,i){return '<img class="th" alt="ID" data-r="'+r.id+'" data-i="'+i+'" src="'+u+'">'}).join('');
+  return '<span class="pics">'+(r.ids||[]).map(function(u,i){return '<img class="th" alt="ID" data-r="'+r.id+'" data-i="'+i+'" src="'+u+'">'}).join('')+'</span>';
 }
 function openViewer(src){var v=$('viewer');v.firstChild&&0;v.querySelector('img').src=src;v.style.display='flex'}
 $('viewer').onclick=function(){this.style.display='none'};
@@ -431,7 +432,7 @@ function thumbClick(e){
 $('rows').addEventListener('click',thumbClick);
 function renderThumbs(){
   $('idThumbs').innerHTML=curIds.map(function(u,i){return '<span class="t"><img alt="ID" data-i="'+i+'" src="'+u+'"><b data-x="'+i+'">×</b></span>'}).join('');
-  $('idBtn').style.display=curIds.length>=2?'none':'';
+  $('idBtn').style.display=curIds.length>=MAXP?'none':'';
 }
 $('idThumbs').onclick=function(e){
   var x=e.target.getAttribute('data-x');
@@ -447,13 +448,13 @@ function compress(file){
       var im=new Image();
       im.onerror=function(){rej()};
       im.onload=function(){
-        var max=900,q=0.72,sc=Math.min(1,max/Math.max(im.width,im.height));
+        var max=1100,q=0.75,sc=Math.min(1,max/Math.max(im.width,im.height));
         var w=Math.round(im.width*sc),h=Math.round(im.height*sc),out='';
         for(var k=0;k<8;k++){
           var c=document.createElement('canvas');c.width=w;c.height=h;
           var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(im,0,0,w,h);
           out=c.toDataURL('image/jpeg',q);
-          if(out.length<=105000)break;
+          if(out.length<=160000)break;
           if(q>0.45)q-=0.1;else{w=Math.round(w*0.85);h=Math.round(h*0.85)}
         }
         res(out);
@@ -464,10 +465,10 @@ function compress(file){
   });
 }
 $('idFile').onchange=function(e){
-  var files=[].slice.call(e.target.files).slice(0,2-curIds.length);
+  var files=[].slice.call(e.target.files).slice(0,MAXP-curIds.length);
   e.target.value='';
   files.reduce(function(p,f){
-    return p.then(function(){return compress(f).then(function(u){if(curIds.length<2)curIds.push(u);renderThumbs()})});
+    return p.then(function(){return compress(f).then(function(u){if(curIds.length<MAXP)curIds.push(u);renderThumbs()})});
   },Promise.resolve()).catch(function(){alert('Could not read that photo. Try another image.')});
 };
 $('dayInfo').onclick=function(e){

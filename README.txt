@@ -1,4 +1,4 @@
-ROP1 MOTOR RENTAL v2.0 (offline)
+ROP1 MOTOR RENTAL v2.1 (offline)
 
 MOVE YOUR RECORDS FIRST
 1. Open the old Claude app and tap Backup (.json).
@@ -34,3 +34,4 @@ TEST CHECKLIST
 VERSION NOTES
 2.0 No Claude account; device database for photos; installable; Merge backup.
 Merge does not copy deletions from the other device.
+2.1 Up to 10 photos per rental, sharper photos.
